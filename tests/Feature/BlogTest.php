@@ -34,6 +34,7 @@ class BlogTest extends TestCase
                 'title' => 'Łatwa publikacja',
                 'summary' => 'Opis testowy',
                 'body' => '<p>Treść testowa</p>',
+                'is_published' => true,
                 'published_at' => '2027-01-08 09:00:00',
             ])
             ->call('create')
@@ -49,7 +50,45 @@ class BlogTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertSame('latwa-publikacja', $post->fresh()->slug);
+        $this->assertSame('2027-01-08 08:00:00', $post->fresh()->published_at->toDateTimeString());
         $this->assertSame('latwa-publikacja-2', $this->createPost(['title' => 'Łatwa publikacja'])->slug);
+    }
+
+    public function test_panel_can_save_a_draft_then_publish_and_unpublish_it(): void
+    {
+        $this->freezeSecond();
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+        Livewire::test(CreateBlogPost::class)
+            ->fillForm([
+                'title' => 'Próba zapisu',
+                'summary' => 'Opis testowy',
+                'body' => '<p>Treść do opublikowania</p>',
+            ])
+            ->assertSet('data.slug', 'proba-zapisu')
+            ->call('create')
+            ->assertHasNoFormErrors()
+            ->assertRedirect(route('filament.admin.resources.blog-posts.index'));
+
+        $post = BlogPost::firstOrFail();
+        $this->assertNull($post->published_at);
+        $this->get('/blog/proba-zapisu')->assertNotFound();
+
+        Livewire::test(EditBlogPost::class, ['record' => $post->getRouteKey()])
+            ->fillForm(['is_published' => true])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue($post->fresh()->published_at->equalTo(now()));
+        $this->get('/blog/proba-zapisu')->assertOk()->assertSee('Treść do opublikowania');
+
+        Livewire::test(EditBlogPost::class, ['record' => $post->getRouteKey()])
+            ->fillForm(['is_published' => false])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertNull($post->fresh()->published_at);
+        $this->get('/blog/proba-zapisu')->assertNotFound();
     }
 
     public function test_public_pages_and_sitemap_only_expose_published_posts(): void

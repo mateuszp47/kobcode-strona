@@ -22,20 +22,23 @@ class BlogPost extends Model
     protected static function booted(): void
     {
         static::saving(function (BlogPost $post): void {
-            if (filled($post->slug)) {
-                return;
+            if (blank($post->slug)) {
+                $post->slug = static::generateUniqueSlug($post->title, $post->getKey());
             }
-
-            $base = rtrim(Str::substr(Str::slug($post->title), 0, 230), '-') ?: 'wpis';
-            $slug = $base;
-            $posts = static::query()->when($post->exists, fn (Builder $query) => $query->whereKeyNot($post->getKey()));
-
-            for ($suffix = 2; (clone $posts)->where('slug', $slug)->exists(); $suffix++) {
-                $slug = $base.'-'.$suffix;
-            }
-
-            $post->slug = $slug;
         });
+    }
+
+    public static function generateUniqueSlug(string $title, int|string|null $ignoreKey = null): string
+    {
+        $base = rtrim(Str::substr(Str::slug($title), 0, 230), '-') ?: 'wpis';
+        $slug = $base;
+        $posts = static::query()->when($ignoreKey !== null, fn (Builder $query) => $query->whereKeyNot($ignoreKey));
+
+        for ($suffix = 2; (clone $posts)->where('slug', $slug)->exists(); $suffix++) {
+            $slug = $base.'-'.$suffix;
+        }
+
+        return $slug;
     }
 
     #[Scope]

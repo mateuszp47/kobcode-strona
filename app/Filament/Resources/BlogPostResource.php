@@ -13,8 +13,11 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -33,7 +36,13 @@ class BlogPostResource extends Resource
     {
         return $schema->components([
             Section::make('Wpis')->schema([
-                TextInput::make('title')->label('Tytuł wpisu')->required()->maxLength(255),
+                TextInput::make('title')->label('Tytuł wpisu')->required()->maxLength(255)
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(function (?string $state, Set $set, ?BlogPost $record): void {
+                        if ($record === null) {
+                            $set('slug', filled($state) ? BlogPost::generateUniqueSlug($state) : null);
+                        }
+                    }),
                 Textarea::make('summary')->label('Zajawka na liście wpisów')->required()->maxLength(320),
                 RichEditor::make('body')
                     ->label('Treść')
@@ -52,19 +61,33 @@ class BlogPostResource extends Resource
                     ->requiredWith('cover')->maxLength(255),
             ]),
             Section::make('Publikacja i SEO')->schema([
+                Toggle::make('is_published')->label('Opublikuj wpis')->live()
+                    ->afterStateHydrated(fn (Toggle $component, ?BlogPost $record) => $component->state($record?->published_at !== null))
+                    ->helperText('Wyłącz przełącznik, aby zapisać wpis jako szkic.'),
                 DateTimePicker::make('published_at')->label('Data publikacji (czas polski)')
-                    ->timezone('Europe/Warsaw')->seconds(false)
-                    ->helperText('Puste pole zapisuje szkic. Przyszła data planuje automatyczną publikację.'),
+                    ->timezone('Europe/Warsaw')->seconds(false)->native(false)
+                    ->visible(fn (Get $get): bool => (bool) $get('is_published'))
+                    ->helperText('Pusta data publikuje od razu. Data w przyszłości planuje publikację.'),
                 TextInput::make('slug')->label('Końcówka adresu URL')->prefix('/blog/')
-                    ->maxLength(255)->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D')
-                    ->unique(ignoreRecord: true)->required(fn (?BlogPost $record): bool => $record !== null)
-                    ->helperText('Przy tworzeniu puste pole wygeneruje adres z tytułu. Zmiana adresu opublikowanego wpisu zmieni jego link.'),
+                    ->readOnly()->dehydrated(false)
+                    ->helperText('Adres powstaje z tytułu podczas tworzenia wpisu i pozostaje stały przy edycji.'),
                 TextInput::make('seo_title')->label('Tytuł SEO')->maxLength(255)
                     ->helperText('Domyślnie używany jest tytuł wpisu z nazwą KOBCODE.'),
                 Textarea::make('seo_description')->label('Opis SEO')->maxLength(320)
                     ->helperText('Domyślnie używana jest zajawka wpisu.'),
             ]),
         ]);
+    }
+
+    public static function publicationData(array $data): array
+    {
+        $data['published_at'] = ($data['is_published'] ?? false)
+            ? ($data['published_at'] ?? now())
+            : null;
+
+        unset($data['is_published']);
+
+        return $data;
     }
 
     public static function table(Table $table): Table
