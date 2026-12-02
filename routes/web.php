@@ -1,4 +1,5 @@
 <?php
+use App\Http\Controllers\BlogController;
 use Illuminate\Support\Facades\Route;
 Route::view('/', 'home')->name('home');
 foreach (config('offer') as $name => $service) {
@@ -8,6 +9,8 @@ Route::get('/realizacje', fn () => view('portfolio', ['projects' => \App\Models\
 Route::get('/realizacje/{slug}', function (string $slug) {
     return view('project', ['project' => \App\Models\Project::published()->where('slug', $slug)->firstOrFail()]);
 })->name('project');
+Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
+Route::get('/blog/{slug}', [BlogController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('blog.show');
 Route::view('/o-firmie', 'about')->name('about');
 Route::view('/kontakt', 'contact')->name('contact');
 

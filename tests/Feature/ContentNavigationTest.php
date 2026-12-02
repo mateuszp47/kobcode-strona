@@ -13,7 +13,7 @@ class ContentNavigationTest extends TestCase
     {
         $this->withoutVite();
         config(['app.url' => 'https://kobcode.test', 'site.indexable' => true]);
-        $paths = ['/', '/realizacje', '/o-firmie', '/kontakt', '/polityka-prywatnosci'];
+        $paths = ['/', '/realizacje', '/o-firmie', '/kontakt', '/polityka-prywatnosci', '/blog'];
         foreach (config('offer') as $offer) {
             $paths[] = '/uslugi/'.$offer['slug'];
         }

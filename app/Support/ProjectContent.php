@@ -7,14 +7,16 @@ use DOMElement;
 
 final class ProjectContent
 {
-    public static function html(?string $content): string
+    public static function html(?string $content, bool $articleHeadings = false): string
     {
         if (! $content) return '';
         // Older records contain plain text rather than editor HTML.
         if ($content === strip_tags($content)) {
             return '<p>'.nl2br(e($content), false).'</p>';
         }
-        $safe = strip_tags((string) str($content)->sanitizeHtml(), '<p><br><strong><b><em><i><ul><ol><li><h3><a>');
+        $tags = '<p><br><strong><b><em><i><ul><ol><li><h3><a>';
+        if ($articleHeadings) $tags .= '<h2><h4><blockquote>';
+        $safe = strip_tags((string) str($content)->sanitizeHtml(), $tags);
         $document = new DOMDocument('1.0', 'UTF-8');
         $previous = libxml_use_internal_errors(true);
         try {
